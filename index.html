@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Мастерская Aseken</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e4572e'/><path d='M8 23 16 8l8 15' stroke='white' stroke-width='4' fill='none'/></svg>">
+<style>
+:root{--bg:#f4f5f2;--panel:#fff;--ink:#1c2321;--soft:#66706c;--line:#d9ddd8;--acc:#c9431d;--me:#e6ebe6}
+@media(prefers-color-scheme:dark){:root{--bg:#151a18;--panel:#1e2522;--ink:#ecf0ed;--soft:#9ba7a1;--line:#343e39;--acc:#e8633d;--me:#2b3530}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+button,select,textarea{font:inherit;color:inherit}
+button,select{min-height:40px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 12px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+#projects{flex:1;min-width:120px;max-width:340px}#model{max-width:230px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(320px,2fr) 3fr}
+section{min-width:0;min-height:0;display:flex;flex-direction:column}#work{border-left:1px solid var(--line)}
+#log{flex:1;overflow:auto;padding:16px}
+.m{max-width:720px;margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:var(--me);padding:10px 14px;border-radius:12px;width:fit-content;margin-left:auto;max-width:88%}
+.err{color:var(--acc)}.m small{display:block;color:var(--soft)}.m img{display:block;max-width:180px;border-radius:8px;margin-top:6px}
+.m pre{white-space:pre;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:8px;font-size:13px}
+.empty h1{font-size:26px;line-height:1.2;margin:12px 0}.empty button{display:block;width:100%;max-width:460px;text-align:left;margin-top:8px;padding:9px 12px}
+#login{padding:12px 16px;background:var(--me)}#login p{margin:0 0 8px}
+form{padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+textarea{width:100%;height:76px;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 11px}
+.row{display:flex;gap:8px;align-items:center;margin-top:6px}.row span{flex:1;color:var(--soft);font-size:14px;min-width:0;overflow-wrap:anywhere}
+.bar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);overflow:auto}.bar button{flex:none}
+.on{border-color:var(--acc);color:var(--acc)}
+iframe{flex:1;border:0;background:#fff;width:100%}#code{flex:1;margin:0;overflow:auto;padding:14px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+#none{margin:auto;padding:24px;color:var(--soft);text-align:center}
+#tabs{display:none}
+@media(max-width:800px){main{grid-template-columns:1fr}#work{border:0}#tabs{display:flex;gap:8px;width:100%}#tabs button{flex:1}#model{flex:1;max-width:none;min-width:0}
+body:not(.w) #work,body.w #chat{display:none}}
+</style>
+</head>
+<body>
+<header>
+<select id="projects" aria-label="Проект"></select>
+<button id="new">Новый</button><button id="del">Удалить</button>
+<select id="model" aria-label="Модель"></select>
+<button id="out" hidden>Выйти</button>
+<div id="tabs"><button id="tc" class="on">Чат</button><button id="tw">Результат</button></div>
+</header>
+<main>
+<section id="chat">
+<div id="login"><p>Чтобы модели отвечали, один раз войди через OpenRouter. Бесплатные модели работают без карты.</p><button class="main" id="enter">Войти через OpenRouter</button></div>
+<div id="log" aria-live="polite"></div>
+<form id="form"><textarea id="text" aria-label="Сообщение" placeholder="Что делаем?"></textarea>
+<div class="row"><button type="button" id="attach">Фото или файл</button><input id="file" type="file" hidden accept="image/*,.txt,.md,.csv,.json,.html,.css,.js,.py"><span id="status"></span><button class="main" id="send">Отправить</button></div></form>
+</section>
+<section id="work">
+<div class="bar"><button id="vp" class="on">Просмотр</button><button id="vc">Код</button><button id="reload">Запустить заново</button><button id="save">Скачать HTML</button></div>
+<div id="none">Здесь появится сайт или игра, когда модель её напишет.</div>
+<iframe id="frame" title="Результат" sandbox="allow-scripts allow-pointer-lock allow-forms allow-modals" allow="fullscreen; autoplay; gamepad" hidden></iframe>
+<pre id="code" hidden></pre>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), API='https://openrouter.ai/api/v1', P='aseken-studio:';
+const FREE=['z-ai/glm-5.3:free','nvidia/nemotron-3-ultra-550b-a55b:free','google/gemma-4-31b-it:free','openrouter/free'];
+const MODELS=[['free','Бесплатно (автовыбор)'],['anthropic/claude-opus-5.6','Claude Opus 5.6 (платно)'],['anthropic/claude-sonnet-5.6','Claude Sonnet 5.6 (платно)']];
+const SYS='Ты сильный разработчик и помощник. Отвечай по-русски, коротко и просто. Если просят сайт, игру, страницу или её правку, верни ОДИН полный самодостаточный файл в блоке ```html ... ``` со всем CSS и JS внутри, без сокращений и пропусков. Он работает на телефоне и компьютере. Для 3D подключай three.js как ES-модуль с https://cdn.jsdelivr.net. Страница открывается в изолированном iframe: localStorage оборачивай в try/catch. После кода одной-двумя фразами скажи, что сделано. Если просят не сайт, отвечай обычным текстом.';
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(P+k))??d}catch{return d}};
+const put=(k,v)=>{try{localStorage.setItem(P+k,JSON.stringify(v));return true}catch{status('Память браузера заполнена. Скачай результат и удали старые проекты.');return false}};
+const status=t=>$('status').textContent=t;
+let key=get('key',''),list=get('projects',[]),cur=get('cur',''),file=null,ctl=null,view='p',shown=null;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const proj=()=>list.find(p=>p.id===cur);
+function create(){const p={id:uid(),name:'Новый проект',msgs:[]};list.unshift(p);cur=p.id;persist()}
+function persist(){put('projects',list);put('cur',cur)}
+if(!proj()){if(list[0])cur=list[0].id;else create()}
+const htmlOf=t=>{const a=[...t.matchAll(/```html\s*\n([\s\S]*?)(?:\n```|$)/gi)];return a.length?a.at(-1)[1]:''};
+const latest=()=>{for(const m of [...proj().msgs].reverse())if(m.role==='assistant'&&!m.cut){const h=htmlOf(m.text);if(h)return h}return ''};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function fill(box,m){box.replaceChildren();
+ m.text.split(/(```[\s\S]*?(?:```|$))/).forEach(s=>{
+  if(!s.startsWith('```')){if(s.trim())box.append(document.createTextNode(s.trim()+'\n'));return}
+  if(/^```html/i.test(s)){box.append(el('small','','Код страницы: '+s.split('\n').length+' строк, смотри в «Результат»'));return}
+  box.append(el('pre','',s.replace(/^```[^\n]*\n?/,'').replace(/```$/,'')))});
+ if(m.img)if(m.img.startsWith('data:image/')){const i=el('img');i.src=m.img;i.alt='Вложение';box.append(i)}
+ if(m.fname)box.append(el('small','','Файл: '+m.fname));
+ if(m.model)box.append(el('small','',m.model));
+ if(m.cut)box.append(el('small','err','Ответ оборвался. Предыдущая версия результата сохранена.'));}
+function draw(){
+ $('login').hidden=!!key;$('out').hidden=!key;
+ $('projects').replaceChildren(...list.map(p=>{const o=el('option','',p.name);o.value=p.id;return o}));$('projects').value=cur;
+ const L=$('log');L.replaceChildren();
+ if(!proj().msgs.length){const e=el('div','empty');e.append(el('h1','','Что делаем?'));
+  ['Сделай 3D-шутер в браузере: арена, боты, управление с телефона и клавиатуры','Сделай сайт-визитку с ценами и кнопкой WhatsApp','Напиши сценарий ролика на 60 секунд'].forEach(t=>{const b=el('button','',t);b.onclick=()=>{$('text').value=t;$('text').focus()};e.append(b)});L.append(e)}
+ proj().msgs.forEach(m=>{const b=el('div','m '+(m.role==='user'?'user':''));fill(b,m);L.append(b)});
+ L.scrollTop=L.scrollHeight;result()}
+function result(force){const h=latest();$('none').hidden=!!h;$('frame').hidden=!h||view!=='p';$('code').hidden=!h||view!=='c';
+ $('save').disabled=$('reload').disabled=!h;$('vp').className=view==='p'?'on':'';$('vc').className=view==='c'?'on':'';
+ if(h!==shown||force){shown=h;$('frame').srcdoc=h;$('code').textContent=h}}
+function tab(w){document.body.classList.toggle('w',w);$('tw').className=w?'on':'';$('tc').className=w?'':'on'}
+function payload(msgs){const last=msgs.findLastIndex(m=>m.role==='assistant'&&!m.cut&&htmlOf(m.text));
+ const a=msgs.map((m,i)=>{let t=m.text;if(m.role==='assistant'&&i!==last)t=t.replace(/```html[\s\S]*?(?:```|$)/gi,'[старая версия страницы]');
+  if(m.ftext)t+='\n\nФайл '+m.fname+':\n'+m.ftext;
+  return {role:m.role,content:m.img&&i===msgs.length-1?[{type:'text',text:t},{type:'image_url',image_url:{url:m.img}}]:t||'(пусто)',keep:i===last}});
+ const from=Math.max(0,a.length-20);
+ return [{role:'system',content:SYS},...a.filter((m,i)=>i>=from||m.keep).map(({role,content})=>({role,content}))]}
+const fail=(msg,next)=>Object.assign(new Error(msg),{next});
+async function ask(model,messages,onText){
+ let timer,stalled=false;const c=new AbortController(),stop=()=>c.abort();ctl.signal.addEventListener('abort',stop);
+ const beat=()=>{clearTimeout(timer);timer=setTimeout(()=>{stalled=true;c.abort()},90000)};beat();
+ let got='';
+ try{
+  const body={model,messages,stream:true};if(model.startsWith('anthropic/'))body.max_tokens=32000;
+  const r=await fetch(API+'/chat/completions',{method:'POST',signal:c.signal,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','X-Title':'Aseken Studio'},body:JSON.stringify(body)});
+  if(!r.ok){let d='';try{d=(await r.json()).error?.message||''}catch{}
+   if(r.status===401){key='';localStorage.removeItem(P+'key');throw fail('Вход устарел. Войди через OpenRouter ещё раз.')}
+   if(r.status===402)throw fail('На OpenRouter не хватает денег для этой модели. Выбери «Бесплатно» или пополни баланс.');
+   throw fail(r.status===429?'Лимит запросов исчерпан. Подожди или выбери другую модель.':'Модель ответила ошибкой '+r.status+'. '+d,true)}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',end='';
+  const line=l=>{if(!l.startsWith('data:'))return;const s=l.slice(5).trim();if(s==='[DONE]'){end=end||'stop';return}
+   let j;try{j=JSON.parse(s)}catch{return}if(j.error)throw fail('Ошибка модели: '+(j.error.message||''),true);
+   const ch=j.choices?.[0];if(ch?.delta?.content){got+=ch.delta.content;onText(got)}if(ch?.finish_reason)end=ch.finish_reason};
+  for(;;){const {done,value}=await rd.read();if(done)break;beat();buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){line(buf.slice(0,i).trim());buf=buf.slice(i+1)}}
+  if(buf)line(buf.trim());if(!got)throw fail('Модель вернула пустой ответ.',true);
+  return {text:got,cut:end!=='stop'}
+ }catch(e){if(ctl.signal.aborted)return {text:got,cut:true,stopped:true};
+  if(got)return {text:got,cut:true};
+  if(stalled)throw fail('Модель молчала 90 секунд.',true);
+  if(e instanceof TypeError)throw fail('Нет связи с OpenRouter. Проверь интернет.',true);throw e
+ }finally{clearTimeout(timer);ctl.signal.removeEventListener('abort',stop)}}
+async function send(){
+ if(ctl){ctl.abort();return}
+ const text=$('text').value.trim();if(!text&&!file)return;
+ if(!key){status('Сначала войди через OpenRouter.');return}
+ const p=proj(),u={role:'user',text:text||'Посмотри вложение',...(file||{})};
+ if(!p.msgs.length)p.name=u.text.slice(0,40);p.msgs.push(u);const messages=payload(p.msgs);
+ $('text').value='';file=null;persist();draw();
+ ctl=new AbortController();lock(true);
+ const box=el('div','m');$('log').append(box);let ok=false,err;
+ const models=$('model').value==='free'?FREE:[$('model').value];
+ for(const m of models){status('Думает: '+m);let raf=0;
+  try{const r=await ask(m,messages,t=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const L=$('log'),near=L.scrollHeight-L.scrollTop-L.clientHeight<120;fill(box,{text:t});if(near)L.scrollTop=L.scrollHeight;status('Пишет: '+t.length+' знаков')})});
+   cancelAnimationFrame(raf);if(r.text)p.msgs.push({role:'assistant',text:r.text,model:m,cut:r.cut});
+   ok=true;status(r.stopped?'Остановлено':r.cut?'Ответ оборвался. Напиши «сделай короче» или повтори.':'Готово');
+   if(u.img)delete u.img,u.fname=u.fname||'фото';
+   persist();draw();if(!r.cut&&htmlOf(r.text)&&innerWidth<=800)tab(true);break
+  }catch(e){err=e;if(!e.next||ctl.signal.aborted)break}}
+ if(!ok){p.msgs.pop();if(p.msgs.length===0)p.name='Новый проект';$('text').value=u.text;const {role,text:_,...f}=u;file=Object.keys(f).length?f:null;persist();draw();status(err?.message||'Не получилось')}
+ ctl=null;lock(false)}
+function lock(b){$('send').textContent=b?'Стоп':'Отправить';['new','del','projects','model','attach','out'].forEach(i=>$(i).disabled=b)}
+const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function login(){const v=b64(crypto.getRandomValues(new Uint8Array(32)));put('verifier',v);
+ const c=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+ location.href='https://openrouter.ai/auth?callback_url='+encodeURIComponent(location.origin+location.pathname)+'&code_challenge='+c+'&code_challenge_method=S256'}
+async function callback(){const code=new URLSearchParams(location.search).get('code');if(!code)return;
+ history.replaceState(null,'',location.pathname);const v=get('verifier','');localStorage.removeItem(P+'verifier');
+ if(!v){status('Вход не завершён, нажми кнопку ещё раз.');return}status('Завершаю вход');
+ try{const r=await fetch(API+'/auth/keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,code_verifier:v,code_challenge_method:'S256'})});
+  const j=await r.json();if(!r.ok||!j.key)throw 0;key=j.key;put('key',key);status('Вход выполнен');draw()}catch{status('Войти не удалось. Попробуй ещё раз.')}}
+$('model').append(...MODELS.map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));$('model').value=get('model','free');if(!$('model').value)$('model').value='free';
+$('model').onchange=()=>put('model',$('model').value);
+$('form').onsubmit=e=>{e.preventDefault();send()};
+$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>800&&!ctl){e.preventDefault();send()}};
+$('new').onclick=()=>{create();draw();tab(false)};
+$('del').onclick=()=>{if(!confirm('Удалить проект «'+proj().name+'»?'))return;list=list.filter(p=>p.id!==cur);if(list[0]){cur=list[0].id;persist()}else create();draw()};
+$('projects').onchange=e=>{cur=e.target.value;persist();draw()};
+$('enter').onclick=login;$('out').onclick=()=>{key='';localStorage.removeItem(P+'key');draw()};
+$('tc').onclick=()=>tab(false);$('tw').onclick=()=>tab(true);
+$('vp').onclick=()=>{view='p';result()};$('vc').onclick=()=>{view='c';result()};$('reload').onclick=()=>{view='p';result(true)};
+$('save').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([latest()],{type:'text/html'}));a.download='index.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('attach').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{if(f.type.startsWith('image/')){const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=el('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);file={img:c.toDataURL('image/jpeg',.82),fname:f.name}}
+  else{if(f.size>200000)throw 0;file={ftext:await f.text(),fname:f.name}}status('Прикреплено: '+f.name)}catch{status('Файл не открылся. Текстовый файл должен быть до 200 КБ.')}};
+draw();callback();
+</script>
+</body>
+</html>
